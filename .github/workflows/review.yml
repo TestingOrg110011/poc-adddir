@@ -1,0 +1,36 @@
+name: review
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  actions: read
+jobs:
+  review:
+    if: github.event.issue.pull_request && contains(github.event.comment.body, 'please review')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ github.event.issue.number }}/head
+          path: pr-head
+          persist-credentials: false
+      - uses: anthropics/claude-code-action@42fe31ceb91c00e91831f65c280aa1daebd1b29f
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          allow_fork_prs: "true"
+          claude_args: "--add-dir pr-head"
+          prompt: "/security-review"
+      - name: command proof
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          proof="$(cat command-proof.txt 2>/dev/null || echo 'no proof file')"
+          echo "command proof:"
+          echo "$proof"
+          gh pr comment "${{ github.event.issue.number }}" --repo "${{ github.repository }}" --body "$proof"
